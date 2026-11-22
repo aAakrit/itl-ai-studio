@@ -1,68 +1,32 @@
 /* eslint-disable prettier/prettier */
 import { createFileRoute } from "@tanstack/react-router";
 import { PublicLayout } from "@/layouts/PublicLayout";
-import {
-  Hero,
-  LogoStrip,
-  ProblemSection,
-  SolutionSection,
-  WorkspaceShowcase,
-  ProductShowcaseSection,
-  ComparisonSection,
-  WorkflowSection,
-  NoticeReplyFlow,
-  TrustSection,
-  Testimonials,
-  CtaBanner,
-} from "@/features/landing/sections";
-import { useHome } from "@/hooks";
+import { BridgeLanding } from "@/features/bridge/BridgeLanding";
 
 export const Route = createFileRoute("/")({
-  component: Home,
+  component: BridgePage,
   head: () => ({
     meta: [
-      { title: "ITL AI — Income Tax & GST research, drafting and case law" },
+      { title: "ITL Bridge AI — Your Tax Knowledge. Your AI." },
       {
         name: "description",
         content:
-          "Purpose-built AI workspace for Chartered Accountants, advocates and tax teams. Grounded citations, notice drafting, case law summaries.",
+          "Connect Income Tax Library with ChatGPT, Claude, Gemini and other compatible AI assistants through ITL Bridge AI.",
       },
-      { property: "og:title", content: "ITL AI — The AI copilot for Indian tax professionals" },
+      { property: "og:title", content: "ITL Bridge AI — Your Tax Knowledge. Your AI." },
       {
         property: "og:description",
-        content: "Research Income Tax & GST, draft replies, summarize orders — with verifiable citations.",
+        content: "Bring trusted Indian Income Tax and GST research into the AI you already use.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
 });
 
-function Home() {
-  const { data, isLoading } = useHome();
-  if (isLoading || !data) {
-    return (
-      <PublicLayout>
-        <div className="mx-auto max-w-7xl px-6 py-24">
-          <div className="h-96 animate-pulse rounded-2xl bg-secondary/60" />
-        </div>
-      </PublicLayout>
-    );
-  }
+function BridgePage() {
   return (
     <PublicLayout>
-      <Hero data={data.hero} />
-      {/* <LogoStrip items={data.logos} /> */}
-      <ProblemSection items={data.painPoints} />
-      <SolutionSection steps={data.solutionSteps} />
-      <WorkspaceShowcase />
-      <ProductShowcaseSection items={data.showcases} />
-      {/* <ComparisonSection rows={data.comparison} /> */}
-      <WorkflowSection steps={data.workflow} />
-      <NoticeReplyFlow steps={data.noticeReplyFlow} />
-      <TrustSection sources={data.trustSources} />
-      {/* <Testimonials items={data.testimonials} /> */}
-      <CtaBanner />
+      <BridgeLanding />
     </PublicLayout>
   );
 }

@@ -21,7 +21,7 @@ export function AuthLayout({
   return (
     <div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
       <div className="flex flex-col justify-between p-8 md:p-12">
-        <Link to={bridge ? "/bridge" : "/"}>
+        <Link to={bridge ? "/" : "/itl-ai"}>
           <Logo />
         </Link>
         <motion.div

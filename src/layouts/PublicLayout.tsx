@@ -15,6 +15,7 @@ import {
   useIsAuthenticated,
 } from "@/hooks/useAuth";
 import { UserMenu } from "@/components/common/UserMenu";
+import { useMyAccess } from "@/hooks/useAccess";
 
 
 function ThemeToggle() {
@@ -45,6 +46,15 @@ function TopNav() {
   }, []);
   const user = useCurrentUser();
   const isAuthenticated = useIsAuthenticated();
+  const { data: access } = useMyAccess();
+
+  // The highlighted nav button always leads to the OTHER product page: "ITL AI" from the
+  // ITL Bridge AI home page, "ITL Bridge AI" from the ITL AI page.
+  const onItlAiPage = location.pathname === "/itl-ai";
+  const navItems = publicNav
+    .map((i) => (i.highlight && onItlAiPage ? { ...i, label: "ITL Bridge AI", to: "/" } : i))
+    // "Workspace" is only offered to people whose plan includes it.
+    .filter((i) => !(i.to === "/workspace" && isAuthenticated && access && !access.workspace));
 
   return (
     <header className="sticky top-0 z-40 w-full px-3 pt-3 sm:px-4">
@@ -61,7 +71,7 @@ function TopNav() {
           <Logo />
         </Link>
         <nav className="hidden items-center gap-0.5 md:flex">
-          {publicNav.map((item, i) => {
+          {navItems.map((item, i) => {
             const isHashLink = item.to.includes("#");
             if (isHashLink) {
               return (
@@ -96,16 +106,29 @@ function TopNav() {
 
           {isAuthenticated ? (
             <>
-              <Button
-                asChild
-                size="sm"
-                className="gap-1 gradient-primary text-primary-foreground shadow-soft"
-              >
-                <Link to="/workspace">
-                  Open Workspace
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </Button>
+              {access?.workspace ? (
+                <Button
+                  asChild
+                  size="sm"
+                  className="gap-1 gradient-primary text-primary-foreground shadow-soft"
+                >
+                  <Link to="/workspace">
+                    Open Workspace
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              ) : access?.bridge ? (
+                <Button
+                  asChild
+                  size="sm"
+                  className="gap-1 gradient-primary text-primary-foreground shadow-soft"
+                >
+                  <Link to="/profile">
+                    My ITL Bridge AI
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              ) : null}
 
               <UserMenu />
             </>
@@ -147,7 +170,7 @@ function TopNav() {
 
             <SheetContent side="right" className="w-72">
               <div className="mt-8 flex flex-col gap-1">
-                {publicNav.map((item, i) =>
+                {navItems.map((item, i) =>
                   item.to.includes("#") ? (
                     <a
                       key={`${item.to}-${i}`}
@@ -169,12 +192,21 @@ function TopNav() {
 
                 {isAuthenticated ? (
                   <>
-                    <Link
-                      to="/workspace"
-                      className="mt-4 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
-                    >
-                      Open Workspace
-                    </Link>
+                    {access?.workspace ? (
+                      <Link
+                        to="/workspace"
+                        className="mt-4 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
+                      >
+                        Open Workspace
+                      </Link>
+                    ) : access?.bridge ? (
+                      <Link
+                        to="/profile"
+                        className="mt-4 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary"
+                      >
+                        My ITL Bridge AI
+                      </Link>
+                    ) : null}
 
                     <Link
                       to="/profile"

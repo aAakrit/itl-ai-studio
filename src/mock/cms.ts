@@ -49,7 +49,7 @@ export const pageConfigs: PageConfig[] = [
 
 export const navigationConfig: NavigationConfig = {
   header: [
-    { id: "product", label: "Product", to: "/#product", visible: true },
+    { id: "product", label: "Product", to: "/itl-ai#product", visible: true },
     { id: "workspace", label: "Workspace", to: "/workspace", visible: true },
     { id: "pricing", label: "Pricing", to: "/pricing", visible: true },
     { id: "about", label: "About", to: "/about", visible: true },

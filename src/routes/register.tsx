@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BookOpen, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
+import { AlertCircle, BookOpen, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { authService } from "@/services/auth.service";
+import { errorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { TermsGateDialog } from "@/features/admin/auth/TermsGateDialog";
 import { useIsBridgeProduct } from "@/features/bridge/useBridgeProduct";
@@ -73,6 +74,7 @@ function Register() {
   const [show, setShow] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<FormData>({ resolver: zodResolver(schema) });
   const password = form.watch("password") ?? "";
   const strength = useMemo(() => scorePassword(password), [password]);
@@ -86,30 +88,39 @@ function Register() {
   ][strength];
 
   async function onSubmit(values: FormData) {
+    setFormError(null);
     if (!termsAccepted) {
-      toast.error("Please read and accept the Terms & Conditions first.");
+      const msg = "Please read and accept the Terms & Conditions first.";
+      setFormError(msg);
+      toast.error(msg);
       return;
     }
-    await authService.register({
-      name: values.name,
-      email: values.email,
-      password: values.password,
-      mobile: values.mobile,
-      city: values.city,
-      state: values.state,
-      pincode: values.pincode,
-      firm: values.firm || undefined,
-      address: values.address,
-      telephone: values.telephone || undefined,
-      gstin: values.gstin || undefined,
-      product: bridge ? "bridge" : undefined,
-    });
-    toast.success("Account created. Verify your email to continue.");
-    if (bridge) {
-      window.location.assign("/login?product=bridge");
+    try {
+      await authService.register({
+        name: values.name,
+        email: values.email.trim().toLowerCase(),
+        password: values.password,
+        mobile: values.mobile,
+        city: values.city,
+        state: values.state,
+        pincode: values.pincode,
+        firm: values.firm || undefined,
+        address: values.address,
+        telephone: values.telephone || undefined,
+        gstin: values.gstin || undefined,
+        product: bridge ? "bridge" : undefined,
+      });
+    } catch (e) {
+      // e.g. "User already exists" — shown on the form AND as a toast, and the page stays put.
+      const msg = errorMessage(e, "We couldn't create your account. Please check your details and try again.");
+      setFormError(msg);
+      toast.error(msg);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    nav({ to: "/login", });
+    toast.success("Account created. Please sign in once our team has approved it.");
+    // Always on to the sign-in page, which tells them what happens next.
+    window.location.assign(bridge ? "/login?product=bridge&registered=1" : "/login?registered=1");
   }
 
   const submitting = form.formState.isSubmitting;
@@ -139,6 +150,14 @@ function Register() {
       }
     >
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
+        {formError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-sm text-destructive"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{formError}</span>
+          </div>
+        )}
         <div>
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
             Account

@@ -15,6 +15,7 @@ import { authService } from "@/services/auth.service";
 import { cn } from "@/lib/utils";
 import { useIsBridgeProduct } from "@/features/bridge/useBridgeProduct";
 import { accessService } from "@/services/access.service";
+import { errorMessage } from "@/lib/api-error";
 
 export const Route = createFileRoute("/login")({
   component: Login,
@@ -34,6 +35,10 @@ function Login() {
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [justRegistered, setJustRegistered] = useState(false);
+  useEffect(() => {
+    setJustRegistered(new URLSearchParams(window.location.search).get("registered") === "1");
+  }, []);
   const form = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { remember: true },
@@ -72,8 +77,10 @@ function Login() {
         dest = bridge ? "/profile" : "/workspace"; // access check unavailable: the previous behaviour
       }
       nav({ to: dest });
-    } catch {
-      setError("Invalid email or password.");
+    } catch (e) {
+      // Say what actually happened: wrong password, awaiting approval, suspended, server unreachable...
+      const msg = errorMessage(e, "We couldn't sign you in. Please try again.");
+      setError(/^invalid credentials$/i.test(msg) ? "Invalid email or password." : msg);
     }
   }
 
@@ -103,9 +110,14 @@ function Login() {
       }
     >
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        {justRegistered && !error && (
+          <div className="rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">
+            Your account has been created. You can sign in once our team has approved it — we'll email you.
+          </div>
+        )}
         {error && (
-          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-sm text-destructive">
-            <AlertCircle className="h-4 w-4" /> {error}
+          <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2 text-sm text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{error}</span>
           </div>
         )}
         <div>

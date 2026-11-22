@@ -7,9 +7,10 @@ export interface NavItem {
 }
 
 export const publicNav: NavItem[] = [
-  { label: "Product", to: "/#product" },
+  { label: "Product", to: "/itl-ai#product" },
   { label: "Workspace", to: "/workspace" },
-  { label: "ITL Bridge AI", to: "/bridge", highlight: true },
+  // The highlighted button always points at the OTHER product page — TopNav swaps it on /itl-ai.
+  { label: "ITL AI", to: "/itl-ai", highlight: true },
   { label: "Pricing", to: "/pricing" },
   { label: "About", to: "/about" },
   { label: "FAQ", to: "/faq" },
@@ -18,14 +19,14 @@ export const publicNav: NavItem[] = [
 
 export const footerNav = {
   Product: [
-    { label: "Ask Bot", to: "/#ask" },
-    { label: "Case Law Research", to: "/#research" },
-    { label: "Notice Reply", to: "/#notice" },
-    { label: "ITL Bridge AI", to: "/bridge" },
+    { label: "Ask Bot", to: "/itl-ai#ask" },
+    { label: "Case Law Research", to: "/itl-ai#research" },
+    { label: "Notice Reply", to: "/itl-ai#notice" },
+    { label: "ITL AI", to: "/itl-ai" },
   ],
   Solutions: [
-    { label: "For CAs", to: "/#product" },
-    { label: "For Advocates", to: "/#product" },
+    { label: "For CAs", to: "/itl-ai#product" },
+    { label: "For Advocates", to: "/itl-ai#product" },
     { label: "For In-house Teams", to: "/pricing" },
   ],
   Resources: [
