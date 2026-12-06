@@ -41,6 +41,8 @@ import type {
 import type { PricingPlan } from "@/types";
 import { planBasePrice, planOptionLabel } from "@/lib/plans";
 import { ConnectorAccessField } from "@/features/admin/Subscription/ConnectorAccessField";
+import { NewSubscriptionDialog } from "@/features/admin/Subscription/NewSubscriptionDialog";
+import { SalesmanSelect } from "@/features/admin/Subscription/SalesmanSelect";
 import {
   ProductAccessField,
   accessFromProducts,
@@ -123,146 +125,8 @@ export function CreateSubscriptionDialog({
   userId: number;
   userName?: string | null;
 }) {
-  const { data: pricing } = usePricing();
-  const plans = (pricing?.plans ?? []) as PricingPlan[];
-  const create = useCreateManualSubscription();
-
-  const [planId, setPlanId] = useState("");
-  const [access, setAccess] = useState<ProductAccess>("plan");
-  const [source, setSource] = useState<SubscriptionSource>("manual");
-  const [override, setOverride] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [expiryDate, setExpiryDate] = useState("");
-  const [notes, setNotes] = useState("");
-
-  const plan = plans.find((p) => p.id === planId);
-
-  const submit = () => {
-    if (!planId) {
-      toast.error("Select a plan first.");
-      return;
-    }
-    const parsedOverride = Number(override);
-    create.mutate(
-      {
-        user_id: userId,
-        plan_id: planId,
-        products: productsFromAccess(access),
-        source,
-        override_base_price:
-          override !== "" && Number.isFinite(parsedOverride) ? parsedOverride : null,
-        override_start_date: fromDateInput(startDate) ?? null,
-        override_expiry_date: fromDateInput(expiryDate) ?? null,
-        notes: notes.trim() || null,
-      },
-      {
-        onSuccess: () => {
-          toast.success("Subscription created");
-          onOpenChange(false);
-        },
-        onError: (e) => toast.error(apiErrorMessage(e, "Couldn't create the subscription.")),
-      },
-    );
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Create subscription</DialogTitle>
-          <DialogDescription>
-            {userName ? `For ${userName}` : `For user #${userId}`}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 space-y-1.5">
-              <Label>Plan</Label>
-              <Select value={planId} onValueChange={setPlanId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a plan" />
-                </SelectTrigger>
-                <SelectContent>
-                  {plans.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {planOptionLabel(p)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <ProductAccessField value={access} onChange={setAccess} allowPlanDefault />
-            <div className="space-y-1.5">
-              <Label>Source</Label>
-              <Select value={source} onValueChange={(v) => setSource(v as SubscriptionSource)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SUBSCRIPTION_SOURCE_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="override">Price override (optional)</Label>
-              <Input
-                id="override"
-                type="number"
-                min={0}
-                placeholder="Leave blank to use the plan price"
-                value={override}
-                onChange={(e) => setOverride(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="start">Start date (optional)</Label>
-              <Input
-                id="start"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="expiry">Expiry date (optional)</Label>
-              <Input
-                id="expiry"
-                type="date"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-              />
-            </div>
-            <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="notes">Notes (optional)</Label>
-              <Textarea
-                id="notes"
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <PricingPreview plan={plan} override={override} />
-        </div>
-
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={create.isPending}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={create.isPending} className="gap-1.5">
-            {create.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            Create subscription
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  // Same form as Admin > Subscriptions > New subscription (plans, Demo, salesman, stacking), for one user.
+  return <NewSubscriptionDialog open={open} onOpenChange={onOpenChange} fixedUser={{ id: userId, name: userName }} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -302,6 +166,12 @@ export function EditSubscriptionDialog({
   const [autoRenew, setAutoRenew] = useState(Boolean(subscription.auto_renew));
   const [notes, setNotes] = useState(subscription.notes ?? "");
   const [reason, setReason] = useState("");
+  const [salesmanId, setSalesmanId] = useState<number | null>(subscription.salesman_id ?? null);
+
+  // Dates are only sent when they were actually changed, so saving something else never rewrites them.
+  const initialStart = toDateInput(subscription.start_date);
+  const initialExpiry = toDateInput(subscription.expiry_date);
+  const initialRenewal = toDateInput(subscription.renewal_date);
 
   const planChanged = planId !== (subscription.plan_id ?? "");
   const cycleChanged = access !== initialAccess;
@@ -316,9 +186,10 @@ export function EditSubscriptionDialog({
           // Only sent when the admin changed it — otherwise a plan change decides the products.
           products: access !== initialAccess ? productsFromAccess(access) : undefined,
           status,
-          start_date: fromDateInput(startDate),
-          expiry_date: fromDateInput(expiryDate),
-          renewal_date: fromDateInput(renewalDate),
+          start_date: startDate !== initialStart ? fromDateInput(startDate, "start") : undefined,
+          expiry_date: expiryDate !== initialExpiry ? fromDateInput(expiryDate, "end") : undefined,
+          renewal_date: renewalDate !== initialRenewal ? fromDateInput(renewalDate, "noon") : undefined,
+          salesman_id: salesmanId !== (subscription.salesman_id ?? null) ? salesmanId : undefined,
           auto_renew: autoRenew,
           notes: notes.trim() || undefined,
           reason: reason.trim() || undefined,
@@ -370,6 +241,7 @@ export function EditSubscriptionDialog({
               </Select>
             </div>
             <ProductAccessField value={access} onChange={setAccess} />
+            <SalesmanSelect value={salesmanId} onChange={setSalesmanId} />
             {(access === "bundle" || access === "bridge") && subscription.user_id != null && (
               <div className="sm:col-span-2">
                 <ConnectorAccessField userId={subscription.user_id} />

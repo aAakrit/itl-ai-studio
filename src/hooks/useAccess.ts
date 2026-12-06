@@ -9,7 +9,22 @@ export const useMyAccess = () => {
     queryKey: ["access", "me", token],
     queryFn: () => accessService.me(),
     enabled: Boolean(token),
-    staleTime: 60_000,
+    // Short, so a plan an admin just changed is picked up quickly (and on every tab focus).
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+};
+
+/** The customer's plan for each product (ITL AI workspace, ITL Bridge AI connectors). */
+export const useMyPlans = () => {
+  const token = useToken();
+  return useQuery({
+    queryKey: ["access", "plans", token],
+    queryFn: () => accessService.plans(),
+    enabled: Boolean(token),
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
     retry: false,
   });
 };

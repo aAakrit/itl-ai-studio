@@ -27,6 +27,7 @@ import type { PricingPlan } from "@/types";
 import { planBasePrice, planOptionLabel, planTermYears, termLabel } from "@/lib/plans";
 import { UserPicker } from "./UserPicker";
 import { BILLING_CYCLE_OPTIONS, apiErrorMessage, formatMoney } from "@/features/admin/users/admin-user-utils";
+import { SalesmanSelect } from "./SalesmanSelect";
 
 export function RecordCashPaymentDialog({
   open,
@@ -45,6 +46,7 @@ export function RecordCashPaymentDialog({
   const [planId, setPlanId] = useState("");
     const [override, setOverride] = useState("");
   const [notes, setNotes] = useState("");
+  const [salesmanId, setSalesmanId] = useState<number | null>(null);
 
   const plan = plans.find((p) => p.id === planId);
   const previewBase = (() => {
@@ -70,6 +72,7 @@ export function RecordCashPaymentDialog({
         plan_id: planId,
         override_base_price:
           override !== "" && Number.isFinite(parsedOverride) ? parsedOverride : null,
+        salesman_id: salesmanId,
         payment_notes: notes.trim() || null,
       },
       {
@@ -79,6 +82,7 @@ export function RecordCashPaymentDialog({
           setPlanId("");
           setOverride("");
           setNotes("");
+          setSalesmanId(null);
           onOpenChange(false);
         },
         onError: (e) => toast.error(apiErrorMessage(e, "Couldn't record the payment.")),
@@ -147,6 +151,8 @@ export function RecordCashPaymentDialog({
               </p>
             </div>
           )}
+
+          <SalesmanSelect value={salesmanId} onChange={setSalesmanId} />
 
           <div className="space-y-1.5">
             <Label htmlFor="cash-notes">Notes</Label>

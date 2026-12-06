@@ -11,7 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { SubscriptionSummary } from "@/types/admin";
+import type { AdminUserDetail, SubscriptionSummary } from "@/types/admin";
+import { useSalesmen } from "@/hooks/useAdminBilling";
 import { productsLabel } from "@/lib/plans";
 import {
   CreateSubscriptionDialog,
@@ -41,17 +42,79 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Where this customer stands today: the final date for each product, every live plan, and why the workspace is (not) open. */
+function AccessOverview({
+  active,
+  accessUntil,
+  workspace,
+  salesmanName,
+}: {
+  active: SubscriptionSummary[];
+  accessUntil?: AdminUserDetail["access_until"];
+  workspace?: AdminUserDetail["workspace_access"];
+  salesmanName: (id?: number | null) => string | null;
+}) {
+  const until = (v?: string | null) => (v ? `until ${formatDate(v)}` : "no active plan");
+  return (
+    <div className="space-y-3 rounded-lg border border-border/60 bg-secondary/30 p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Access summary</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <p className="text-xs text-muted-foreground">ITL AI (workspace)</p>
+          <p className="text-sm font-semibold">{until(accessUntil?.itl_ai)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">ITL Bridge AI (connectors)</p>
+          <p className="text-sm font-semibold">{until(accessUntil?.itl_bridge_ai)}</p>
+        </div>
+      </div>
+      {workspace && (
+        <p className="text-xs">
+          <span className="font-semibold">Workspace access: {workspace.allowed ? "Yes" : "No"}</span>
+          <span className="text-muted-foreground"> — {workspace.reason}</span>
+        </p>
+      )}
+      {active.length > 1 && (
+        <div className="space-y-1.5 border-t border-border/60 pt-3">
+          <p className="text-xs font-semibold text-amber-600">
+            This customer has {active.length} active plans — access lasts until the latest end date.
+          </p>
+          {active.map((s, i) => (
+            <div key={s.id ?? i} className="flex flex-wrap items-center justify-between gap-x-3 text-xs">
+              <span className="font-medium">
+                {s.plan_name ?? EMPTY} · {productsLabel(s.products)}
+              </span>
+              <span className="text-muted-foreground">
+                {formatDate(s.start_date)} → {formatDate(s.expiry_date)}
+                {salesmanName(s.salesman_id) ? ` · ${salesmanName(s.salesman_id)}` : ""}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SubscriptionSection({
   userId,
   userName,
   subscription,
   history,
+  activeSubscriptions,
+  accessUntil,
+  workspaceAccess,
 }: {
   userId: number;
   userName?: string | null;
   subscription?: SubscriptionSummary | null;
   history?: SubscriptionSummary[] | null;
+  activeSubscriptions?: SubscriptionSummary[] | null;
+  accessUntil?: AdminUserDetail["access_until"];
+  workspaceAccess?: AdminUserDetail["workspace_access"];
 }) {
+  const { data: salesmen } = useSalesmen(true);
+  const salesmanName = (id?: number | null) => (id ? (salesmen ?? []).find((m) => m.id === id)?.name ?? `#${id}` : null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [extendOpen, setExtendOpen] = useState(false);
@@ -69,6 +132,13 @@ export function SubscriptionSection({
           <Plus className="h-3.5 w-3.5" /> New subscription
         </Button>
       </div>
+
+      <AccessOverview
+        active={activeSubscriptions ?? []}
+        accessUntil={accessUntil}
+        workspace={workspaceAccess}
+        salesmanName={salesmanName}
+      />
 
       {!current ? (
         <p className="rounded-lg border border-dashed border-border/60 p-6 text-center text-sm text-muted-foreground">
@@ -109,6 +179,7 @@ export function SubscriptionSection({
             />
             <Field label="Renewal date" value={formatDate(current.renewal_date)} />
             <Field label="Auto renew" value={current.auto_renew ? "Yes" : "No"} />
+            <Field label="Salesman" value={salesmanName(current.salesman_id) ?? EMPTY} />
             <div className="col-span-2 sm:col-span-4">
               <Field label="Notes" value={current.notes || EMPTY} />
             </div>
@@ -180,6 +251,7 @@ export function SubscriptionSection({
                   <TableHead className="text-right">Payable</TableHead>
                   <TableHead>Start</TableHead>
                   <TableHead>Expiry</TableHead>
+                  <TableHead>Salesman</TableHead>
                   <TableHead>Created</TableHead>
                 </TableRow>
               </TableHeader>
@@ -211,6 +283,9 @@ export function SubscriptionSection({
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                       {formatDate(s.expiry_date)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                      {salesmanName(s.salesman_id) ?? EMPTY}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                       {formatDate(s.created_at)}

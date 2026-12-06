@@ -50,6 +50,14 @@ export const useCancelBill = () => {
   });
 };
 
+export const useUserFilterOptions = (state?: string, enabled = true) =>
+  useQuery({
+    queryKey: ["admin", "users", "filter-options", state ?? ""],
+    queryFn: () => adminBillingService.userFilterOptions(state || undefined),
+    enabled,
+    staleTime: 60_000,
+  });
+
 export const useSalesmen = (enabled = true) =>
   useQuery({
     queryKey: ["admin", "salesmen"],

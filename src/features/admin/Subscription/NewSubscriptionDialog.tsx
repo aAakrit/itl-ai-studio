@@ -27,6 +27,7 @@ import type { AdminUser, BillingCycle, SubscriptionSource } from "@/types/admin"
 import type { PricingPlan } from "@/types";
 import { ProductAccessField, productsFromAccess, type ProductAccess } from "./ProductAccessField";
 import { UserPicker } from "./UserPicker";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   BILLING_CYCLE_OPTIONS,
   SUBSCRIPTION_SOURCE_OPTIONS,
@@ -35,6 +36,7 @@ import {
   fromDateInput,
 } from "@/features/admin/users/admin-user-utils";
 import { planBasePrice, planOptionLabel } from "@/lib/plans";
+import { SalesmanSelect } from "./SalesmanSelect";
 
 const GST_RATE = 18;
 
@@ -46,9 +48,12 @@ const GST_RATE = 18;
 export function NewSubscriptionDialog({
   open,
   onOpenChange,
+  fixedUser,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Used from a user's own page: the user is already known, so no search box. */
+  fixedUser?: { id: number; name?: string | null };
 }) {
   const { data: pricing } = usePricing();
   const plans = (pricing?.plans ?? []) as PricingPlan[];
@@ -58,22 +63,29 @@ export function NewSubscriptionDialog({
   const [planId, setPlanId] = useState("");
   const [access, setAccess] = useState<ProductAccess>("plan");
   const [source, setSource] = useState<SubscriptionSource>("manual");
+  const [salesmanId, setSalesmanId] = useState<number | null>(null);
+  // Start when the customer's current plan for the same product(s) ends (so the dates stack, not overlap).
+  const [stack, setStack] = useState(true);
   const [override, setOverride] = useState("");
   const [startDate, setStartDate] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [notes, setNotes] = useState("");
 
+  const isDemo = planId === "demo";
   const plan = plans.find((p) => p.id === planId);
   const previewBase = useMemo(() => {
+    if (isDemo) return null;
     const parsed = Number(override);
     if (override !== "" && Number.isFinite(parsed)) return parsed;
     if (!plan) return null;
     return planBasePrice(plan);
-  }, [override, plan]);
+  }, [override, plan, isDemo]);
 
   const reset = () => {
     setUser(null);
     setPlanId("");
+    setSalesmanId(null);
+    setStack(true);
     setOverride("");
     setStartDate("");
     setExpiryDate("");
@@ -81,7 +93,8 @@ export function NewSubscriptionDialog({
   };
 
   const submit = () => {
-    if (!user) {
+    const target = fixedUser ?? (user ? { id: user.id, name: user.name } : null);
+    if (!target) {
       toast.error("Select a user first.");
       return;
     }
@@ -89,22 +102,32 @@ export function NewSubscriptionDialog({
       toast.error("Select a plan first.");
       return;
     }
+    if (isDemo && (!startDate || !expiryDate)) {
+      toast.error("A demo needs a start date and an end date.");
+      return;
+    }
+    if (startDate && expiryDate && expiryDate < startDate) {
+      toast.error("The end date must be after the start date.");
+      return;
+    }
     const parsedOverride = Number(override);
     create.mutate(
       {
-        user_id: user.id,
+        user_id: target.id,
         plan_id: planId,
         products: productsFromAccess(access),
         source,
+        salesman_id: salesmanId,
+        start_after_current: !isDemo && stack && !startDate,
         override_base_price:
-          override !== "" && Number.isFinite(parsedOverride) ? parsedOverride : null,
-        override_start_date: fromDateInput(startDate) ?? null,
-        override_expiry_date: fromDateInput(expiryDate) ?? null,
+          !isDemo && override !== "" && Number.isFinite(parsedOverride) ? parsedOverride : null,
+        override_start_date: fromDateInput(startDate, "start") ?? null,
+        override_expiry_date: fromDateInput(expiryDate, "end") ?? null,
         notes: notes.trim() || null,
       },
       {
         onSuccess: () => {
-          toast.success(`Subscription created for ${user.name}`);
+          toast.success(`Subscription created${target.name ? ` for ${target.name}` : ""}`);
           reset();
           onOpenChange(false);
         },
@@ -118,14 +141,16 @@ export function NewSubscriptionDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New subscription</DialogTitle>
-          <DialogDescription>Create a subscription for any user.</DialogDescription>
+          <DialogDescription>{fixedUser ? `For ${fixedUser.name ?? `user #${fixedUser.id}`}` : "Create a subscription for any user."}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label>User</Label>
-            <UserPicker value={user} onChange={setUser} />
-          </div>
+          {fixedUser ? null : (
+            <div className="space-y-1.5">
+              <Label>User</Label>
+              <UserPicker value={user} onChange={setUser} />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1.5">
@@ -140,8 +165,15 @@ export function NewSubscriptionDialog({
                       {planOptionLabel(p)}
                     </SelectItem>
                   ))}
+                  {/* Admin-only: not on the pricing page. You choose the dates yourself. */}
+                  <SelectItem value="demo">Demo (admin only — set the dates yourself)</SelectItem>
                 </SelectContent>
               </Select>
+              {isDemo && (
+                <p className="text-[11px] text-muted-foreground">
+                  A trial with no charge. It ends automatically as soon as the customer buys a real plan.
+                </p>
+              )}
             </div>
             <ProductAccessField value={access} onChange={setAccess} allowPlanDefault />
             <div className="space-y-1.5">
@@ -159,6 +191,10 @@ export function NewSubscriptionDialog({
                 </SelectContent>
               </Select>
             </div>
+            <div className="col-span-2">
+              <SalesmanSelect value={salesmanId} onChange={setSalesmanId} />
+            </div>
+            {!isDemo && (
             <div className="col-span-2 space-y-1.5">
               <Label htmlFor="new-sub-override">Price override (optional)</Label>
               <Input
@@ -170,8 +206,9 @@ export function NewSubscriptionDialog({
                 onChange={(e) => setOverride(e.target.value)}
               />
             </div>
+            )}
             <div className="space-y-1.5">
-              <Label htmlFor="new-sub-start">Start date (optional)</Label>
+              <Label htmlFor="new-sub-start">{isDemo ? "Start date *" : "Start date (optional)"}</Label>
               <Input
                 id="new-sub-start"
                 type="date"
@@ -180,7 +217,7 @@ export function NewSubscriptionDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-sub-expiry">Expiry date (optional)</Label>
+              <Label htmlFor="new-sub-expiry">{isDemo ? "End date *" : "Expiry date (optional)"}</Label>
               <Input
                 id="new-sub-expiry"
                 type="date"
@@ -188,6 +225,15 @@ export function NewSubscriptionDialog({
                 onChange={(e) => setExpiryDate(e.target.value)}
               />
             </div>
+            {!isDemo && (
+              <label className="col-span-2 flex items-start gap-2 text-xs text-muted-foreground">
+                <Checkbox checked={stack && !startDate} disabled={Boolean(startDate)} onCheckedChange={(v) => setStack(v === true)} className="mt-0.5" />
+                <span>
+                  If the customer already has an active plan for the same product(s), start this one when that plan ends
+                  (so the time adds on instead of overlapping). Ignored when you pick a start date.
+                </span>
+              </label>
+            )}
           </div>
 
           {previewBase !== null && (

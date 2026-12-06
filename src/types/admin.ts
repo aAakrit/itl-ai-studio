@@ -66,6 +66,7 @@ export interface SubscriptionSummary {
   billing_cycle: string | null;
   products?: string[] | null;
   term_years?: number | null;
+  salesman_id?: number | null;
   status: string | null;
   source: string | null;
   base_price: number | null;
@@ -133,6 +134,11 @@ export interface AdminUser {
   created_at: string;
   product?: "itl_ai" | "itl_bridge_ai";
 
+  is_founder_member?: boolean;
+  founder_details?: string | null;
+  /** How many live plans the customer holds (the table shows "+N more" when > 1). */
+  active_subscription_count?: number;
+
   subscription?: SubscriptionSummary | null;
   payment?: PaymentSummary | null;
   ai_usage?: AIUsageSummary | null;
@@ -146,6 +152,12 @@ export interface AdminUserDetail extends AdminUser {
   approved_by?: string | null;
   updated_at?: string | null;
   subscription_history?: SubscriptionSummary[] | null;
+  /** Every live plan, each with its own end date. */
+  active_subscriptions?: SubscriptionSummary[] | null;
+  /** The final date each product stays available until (across all live plans). */
+  access_until?: { itl_ai: string | null; itl_bridge_ai: string | null } | null;
+  /** Whether the customer can open the ITL AI workspace, and why. */
+  workspace_access?: { allowed: boolean; reason: string } | null;
 }
 
 /** Payload for PUT /admin/users/{id} — password is write-only, never returned. */
@@ -162,6 +174,8 @@ export interface AdminUserUpdate {
   status?: string;
   is_admin?: boolean;
   is_staff?: boolean;
+  is_founder_member?: boolean;
+  founder_details?: string | null;
   password?: string;
 }
 
@@ -209,6 +223,10 @@ export interface SubscriptionCreateManual {
   billing_cycle?: BillingCycle;
   /** Product access override; omit to use what the plan includes. */
   products?: string[];
+  /** The salesman this subscription is credited to. */
+  salesman_id?: number | null;
+  /** Start when the customer's current plan for the same product(s) ends. */
+  start_after_current?: boolean;
   source: SubscriptionSource;
   override_base_price?: number | null;
   override_start_date?: string | null;
@@ -219,8 +237,9 @@ export interface SubscriptionCreateManual {
 export interface SubscriptionUpdate {
   plan_id?: string;
   billing_cycle?: BillingCycle;
-  /** itl_ai, or itl_ai + itl_bridge_ai (Bridge is never standalone). */
+  /** itl_ai, itl_bridge_ai, or both. */
   products?: string[];
+  salesman_id?: number | null;
   status?: SubscriptionStatus;
   start_date?: string;
   expiry_date?: string;

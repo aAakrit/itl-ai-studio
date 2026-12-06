@@ -7,39 +7,61 @@
 
 export const EMPTY = "—";
 
+/*
+ * DATES. The server stores times as UTC without a "Z" ("2027-09-04T18:29:59"). JavaScript reads a string
+ * like that as LOCAL time, and toISOString() then converts to UTC — which is how a date picked as
+ * 04 Sep came back as 03 Sep (the "-1 day" bug). Everything here instead treats the server value as UTC
+ * and shows/accepts the calendar date in India (IST), so what you pick is what you see.
+ */
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/** Parse a server timestamp. No timezone marker means UTC. */
+export function parseServerDate(value?: string | null): Date | null {
+  if (!value) return null;
+  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(value);
+  const d = new Date(hasZone || !/T/.test(value) ? value : `${value}Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** The IST calendar date (YYYY-MM-DD) of a server timestamp. */
+function istDateString(d: Date): string {
+  return new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 export function formatDate(value?: string | null): string {
-  if (!value) return EMPTY;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const d = parseServerDate(value);
+  if (!d) return value ? String(value) : EMPTY;
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 }
 
 export function formatDateTime(value?: string | null): string {
-  if (!value) return EMPTY;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
+  const d = parseServerDate(value);
+  if (!d) return value ? String(value) : EMPTY;
   return d.toLocaleString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Asia/Kolkata",
   });
 }
 
 /** For <input type="date"> values; returns "" when there is nothing to show. */
 export function toDateInput(value?: string | null): string {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toISOString().slice(0, 10);
+  const d = parseServerDate(value);
+  return d ? istDateString(d) : "";
 }
 
-/** Date input value -> ISO datetime the backend accepts. */
-export function fromDateInput(value?: string): string | undefined {
+/**
+ * Date input value -> timestamp the backend accepts (UTC, no zone marker).
+ * `edge`: "start" = 00:00 IST, "end" = 23:59:59 IST (use for expiry dates), "noon" = 12:00 IST (default).
+ */
+export function fromDateInput(value?: string, edge: "start" | "end" | "noon" = "noon"): string | undefined {
   if (!value) return undefined;
-  const d = new Date(`${value}T00:00:00`);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  const time = edge === "start" ? "00:00:00" : edge === "end" ? "23:59:59" : "12:00:00";
+  const d = new Date(`${value}T${time}+05:30`);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString().slice(0, 19);
 }
 
 export function formatMoney(amount?: number | null, currency = "INR"): string {

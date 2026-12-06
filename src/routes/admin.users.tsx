@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { INDIAN_STATES } from "@/lib/indian-states";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
@@ -285,6 +287,11 @@ function AdminUsersPage() {
               <SelectItem value="created_at:desc">Newest first</SelectItem>
               <SelectItem value="created_at:asc">Oldest first</SelectItem>
               <SelectItem value="name:asc">Name A–Z</SelectItem>
+              <SelectItem value="name:desc">Name Z–A</SelectItem>
+              <SelectItem value="city:asc">City A–Z</SelectItem>
+              <SelectItem value="city:desc">City Z–A</SelectItem>
+              <SelectItem value="state:asc">State A–Z</SelectItem>
+              <SelectItem value="state:desc">State Z–A</SelectItem>
               <SelectItem value="last_login:desc">Recently active</SelectItem>
               <SelectItem value="expiry_date:asc">Expiring soonest</SelectItem>
             </SelectContent>
@@ -446,7 +453,7 @@ function AdminUsersPage() {
 
                       {/* Address / City / State / Pin */}
                       <TableCell>
-                        <p className="max-w-[220px] truncate text-sm">{addressBits || "—"}</p>
+                        <p className="min-w-[200px] max-w-[300px] whitespace-normal break-words text-sm">{addressBits || "—"}</p>
                       </TableCell>
 
                       {/* AI Usage Limit */}
@@ -462,9 +469,21 @@ function AdminUsersPage() {
 
                       {/* Status (subscription + plan) */}
                       <TableCell>
-                        <Badge variant="outline" className="capitalize">
-                          {planLabel ?? "No plan"}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className="capitalize">
+                            {planLabel ?? "No plan"}
+                          </Badge>
+                          {(u.active_subscription_count ?? 0) > 1 && (
+                            <Badge className="bg-amber-500/15 text-amber-600" title="This customer has more than one active plan — open Subscription to see them all">
+                              +{(u.active_subscription_count ?? 1) - 1} more plan{(u.active_subscription_count ?? 0) - 1 > 1 ? "s" : ""}
+                            </Badge>
+                          )}
+                          {u.is_founder_member && (
+                            <Badge className="bg-primary/10 text-primary" title={u.founder_details ?? "Founder member"}>
+                              Founder
+                            </Badge>
+                          )}
+                        </div>
                         {sub ? (
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <Badge className={subscriptionStatusClass(sub.status)}>
@@ -645,6 +664,8 @@ function EditUserDialog({
           pin_code: form.pin_code,
           is_admin: form.is_admin,
           is_staff: form.is_staff,
+          is_founder_member: !!form.is_founder_member,
+          founder_details: form.is_founder_member ? (form.founder_details ?? "") : "",
           ...(newPassword.trim() ? { password: newPassword.trim() } : {}),
         },
       },
@@ -732,7 +753,18 @@ function EditUserDialog({
               </div>
               <div>
                 <Label htmlFor="state">State</Label>
-                <Input id="state" value={form.state ?? ""} onChange={(e) => set("state", e.target.value)} />
+                <select
+                  id="state"
+                  value={form.state ?? ""}
+                  onChange={(e) => set("state", e.target.value)}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">Select state</option>
+                  {INDIAN_STATES.map((st: string) => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                  {form.state && !INDIAN_STATES.includes(form.state) && <option value={form.state}>{form.state}</option>}
+                </select>
               </div>
               <div>
                 <Label htmlFor="pin">PIN Code</Label>
@@ -744,8 +776,27 @@ function EditUserDialog({
               <Switch id="is_admin" checked={!!form.is_admin} onCheckedChange={(v) => set("is_admin", v)} />
             </div>
             <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2">
-              <Label htmlFor="is_staff" className="text-sm font-normal">Staff access</Label>
+              <Label htmlFor="is_staff" className="text-sm font-normal">Salesman access</Label>
               <Switch id="is_staff" checked={!!form.is_staff} onCheckedChange={(v) => set("is_staff", v)} />
+            </div>
+            <div className="space-y-2 rounded-lg border border-border/60 px-3 py-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="is_founder" className="text-sm font-normal">Founder member</Label>
+                <Switch id="is_founder" checked={!!form.is_founder_member} onCheckedChange={(v) => set("is_founder_member", v)} />
+              </div>
+              {form.is_founder_member && (
+                <div>
+                  <Label htmlFor="founder_details" className="text-xs text-muted-foreground">
+                    Founder member details (membership no., since when, notes…) — included in the user details download
+                  </Label>
+                  <Textarea
+                    id="founder_details"
+                    rows={2}
+                    value={form.founder_details ?? ""}
+                    onChange={(e) => set("founder_details", e.target.value)}
+                  />
+                </div>
+              )}
             </div>
           </div>
         )}

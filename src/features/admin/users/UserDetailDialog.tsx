@@ -127,6 +127,9 @@ export function UserDetailDialog({
                   userName={user.name}
                   subscription={user.subscription}
                   history={user.subscription_history}
+                  activeSubscriptions={user.active_subscriptions}
+                  accessUntil={user.access_until}
+                  workspaceAccess={user.workspace_access}
                 />
               </TabsContent>
 

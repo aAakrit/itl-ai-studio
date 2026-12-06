@@ -66,6 +66,12 @@ export const adminBillingService = {
     return data;
   },
 
+  /** Cities / states that exist among users — for the filter's State list and City suggestions. */
+  async userFilterOptions(state?: string): Promise<{ cities: string[]; states: string[] }> {
+    const { data } = await api.get("/admin/users/filter-options", { params: state ? { state } : {} });
+    return data;
+  },
+
   /** Staff (non-admin) users a customer can attribute a sale to. */
   async salesmen(): Promise<Salesman[]> {
     const { data } = await api.get("/checkout/salesmen");

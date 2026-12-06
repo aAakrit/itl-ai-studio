@@ -66,9 +66,8 @@ export function BridgeConnectCard() {
 
   // No active plan: no connectors — but the customer still sees their plan and can renew.
   // (Hidden only if they have never had ITL Bridge AI.)
-  if (!data.has_access) {
-    return data.subscription ? <InactivePlanCard plan={data.subscription} /> : null;
-  }
+  // (The "My plans" card above already shows the plan and a Renew button.)
+  if (!data.has_access) return null;
   if (data.connectors.length === 0) return null;
 
   return (
@@ -87,7 +86,7 @@ export function BridgeConnectCard() {
 
       <div className="mt-6 space-y-8">
         {data.connectors.map((c) => (
-          <ConnectorBlock key={c.key} connector={c} />
+          <ConnectorBlock key={c.key} connector={c} plan={data.subscription} />
         ))}
       </div>
 
@@ -98,7 +97,7 @@ export function BridgeConnectCard() {
   );
 }
 
-function ConnectorBlock({ connector }: { connector: BridgeConnectorStatus }) {
+function ConnectorBlock({ connector, plan }: { connector: BridgeConnectorStatus; plan: BridgePlanSummary | null }) {
   // Daily usage and limits are for admins only — customers just see their plan.
   const isAdmin = useIsAdmin();
 
@@ -157,8 +156,9 @@ function ConnectorBlock({ connector }: { connector: BridgeConnectorStatus }) {
                 <Badge className={bridgeStatusClass(badgeStatus)}>{bridgeStatusLabel(badgeStatus)}</Badge>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Valid till {formatDate(sub.expires_at)}
-                {status.active && status.days_left != null && ` · ${status.days_left} days left`}
+                {/* The final date across all the customer's plans, from the website's own records */}
+                Valid till {formatDate(plan?.expiry_date ?? sub.expires_at)}
+                {status.active && (plan?.days_left ?? status.days_left) != null && ` · ${plan?.days_left ?? status.days_left} days left`}
               </p>
             </div>
             {isAdmin && (

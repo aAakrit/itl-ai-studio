@@ -26,7 +26,15 @@ export function planBasePrice(plan?: Partial<PricingPlan> | null): number | null
 }
 
 export function planTermYears(plan?: Partial<PricingPlan> | null): number {
-  return Number(plan?.termYears) > 0 ? Number(plan?.termYears) : 1;
+  if (!plan) return 1;
+  if (Number(plan.termYears) > 0) return Number(plan.termYears);
+  // A plan entry without termYears (older or hand-edited): read it from the plan's own id / name,
+  // e.g. "bundle_5year" or "5 Year Plan" — otherwise a 5-year plan would look and behave like 1 year.
+  for (const text of [plan.id, plan.name, plan.period, plan.badge]) {
+    const m = /(\d+)\s*[-_ ]?\s*years?/i.exec(String(text ?? ""));
+    if (m && Number(m[1]) > 0) return Number(m[1]);
+  }
+  return 1;
 }
 
 export function termLabel(years: number): string {

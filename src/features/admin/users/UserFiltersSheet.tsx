@@ -1,5 +1,7 @@
 /* eslint-disable prettier/prettier */
 import { useEffect, useState } from "react";
+import { INDIAN_STATES } from "@/lib/indian-states";
+import { useUserFilterOptions } from "@/hooks/useAdminBilling";
 import { Filter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -127,6 +129,7 @@ export function UserFiltersSheet({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<UserFilters>(filters);
+  const { data: options } = useUserFilterOptions(draft.state || undefined, open);
   const { data: pricing } = usePricing();
   const plans = (pricing?.plans ?? []) as PricingPlan[];
 
@@ -165,7 +168,7 @@ export function UserFiltersSheet({
                 onChange={(v) => set("role", v)}
                 options={[
                   { value: "admin", label: "Admin" },
-                  { value: "staff", label: "Staff" },
+                  { value: "staff", label: "Salesman" },
                   { value: "user", label: "User" },
                 ]}
               />
@@ -305,21 +308,42 @@ export function UserFiltersSheet({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">State</Label>
-                <Input
-                  className="h-9"
-                  placeholder="State"
+                <select
+                  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
                   value={draft.state}
                   onChange={(e) => set("state", e.target.value)}
-                />
+                >
+                  <option value="">Any state</option>
+                  {INDIAN_STATES.map((st: string) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                  {/* a state that exists in the data but isn't in the standard list */}
+                  {(options?.states ?? [])
+                    .filter((st) => !INDIAN_STATES.some((x: string) => x.toLowerCase() === st.toLowerCase()))
+                    .map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">City</Label>
                 <Input
                   className="h-9"
-                  placeholder="City"
+                  placeholder="Start typing a city…"
+                  list="user-filter-cities"
                   value={draft.city}
                   onChange={(e) => set("city", e.target.value)}
                 />
+                {/* Suggestions come from the cities your users actually have (limited to the chosen state). */}
+                <datalist id="user-filter-cities">
+                  {(options?.cities ?? []).map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
               </div>
             </div>
           </Group>

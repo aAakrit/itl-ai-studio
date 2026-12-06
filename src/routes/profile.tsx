@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMe } from "@/hooks";
 import { BridgeConnectCard } from "@/features/bridge/BridgeConnectCard";
+import { MyPlansCard } from "@/features/account/MyPlansCard";
 
 
 export const Route = createFileRoute("/profile")({
@@ -43,6 +44,7 @@ function Profile() {
           </div>
           <Button className="mt-6 gradient-primary text-primary-foreground shadow-soft">Save changes</Button>
         </Card>
+        <MyPlansCard />
         <BridgeConnectCard />
       </section>
     </PublicLayout>
