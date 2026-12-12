@@ -1,6 +1,6 @@
 /* eslint-disable prettier/prettier */
 import { useState } from "react";
-import { CalendarPlus, CircleSlash, Pencil, PlayCircle, PauseCircle, Plus } from "lucide-react";
+import { CircleSlash, Pencil, PlayCircle, PauseCircle, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +17,6 @@ import { productsLabel } from "@/lib/plans";
 import {
   CreateSubscriptionDialog,
   EditSubscriptionDialog,
-  ExtendSubscriptionDialog,
   SubscriptionActionDialog,
   type SubscriptionAction,
 } from "./SubscriptionDialogs";
@@ -117,20 +116,26 @@ export function SubscriptionSection({
   const salesmanName = (id?: number | null) => (id ? (salesmen ?? []).find((m) => m.id === id)?.name ?? `#${id}` : null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [extendOpen, setExtendOpen] = useState(false);
   const [action, setAction] = useState<SubscriptionAction | null>(null);
 
   const current = subscription?.id ? subscription : null;
   const rows = history ?? [];
   const status = (current?.status ?? "").toLowerCase();
+  // One subscription per customer: it is edited (plan, products, dates) rather than extended or
+  // added to. "New subscription" is only offered while the customer has none (cancelled rows are history).
+  const hasSubscription = [current, ...rows].some(
+    (s) => s?.id != null && (s.status ?? "").toLowerCase() !== "cancelled",
+  );
 
   return (
     <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">Current subscription</p>
-        <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
-          <Plus className="h-3.5 w-3.5" /> New subscription
-        </Button>
+        {!hasSubscription && (
+          <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-3.5 w-3.5" /> New subscription
+          </Button>
+        )}
       </div>
 
       <AccessOverview
@@ -188,14 +193,6 @@ export function SubscriptionSection({
           <div className="mt-4 flex flex-wrap gap-1.5 border-t border-border/60 pt-4">
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
               <Pencil className="h-3.5 w-3.5" /> Edit
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => setExtendOpen(true)}
-            >
-              <CalendarPlus className="h-3.5 w-3.5" /> Extend
             </Button>
             {status !== "active" && (
               <Button
@@ -311,14 +308,6 @@ export function SubscriptionSection({
           key={`edit-${current.id}`}
           open={editOpen}
           onOpenChange={setEditOpen}
-          subscription={current}
-        />
-      )}
-      {current && extendOpen && (
-        <ExtendSubscriptionDialog
-          key={`extend-${current.id}`}
-          open={extendOpen}
-          onOpenChange={setExtendOpen}
           subscription={current}
         />
       )}
