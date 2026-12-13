@@ -20,6 +20,7 @@ import type {
   SubscriptionSummary,
   SubscriptionUpdate,
   UserListParams,
+  UserUsageHistory,
 } from "@/types/admin";
 import { api, endpoints, mockResponse } from "./api/api";
 import { adminMetrics, adminNav } from "@/mock/admin";
@@ -69,6 +70,11 @@ export const adminService = {
     const { data } = await api.patch(endpoints.adminUsers.delete(id), null, {
       params: clean({ reason }),
     });
+    return data;
+  },
+  /** ITL Bridge AI (saved history + live today) and website AI usage for one customer. */
+  async getUserUsage(id: number, params?: { days?: number }): Promise<UserUsageHistory> {
+    const { data } = await api.get(endpoints.adminUsers.usage(id), { params: clean(params ?? {}) });
     return data;
   },
   async getUserHistory(

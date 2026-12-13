@@ -163,6 +163,8 @@ export const endpoints = {
           `/admin/users/${id}/delete`,
       history: (id: number) =>
           `/admin/users/${id}/history`,
+      usage: (id: number) =>
+          `/admin/users/${id}/usage`,
       export: "/admin/users/export",
   },
     adminSubscriptions: {

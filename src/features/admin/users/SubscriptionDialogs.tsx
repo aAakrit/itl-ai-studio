@@ -174,10 +174,33 @@ export function EditSubscriptionDialog({
   const initialRenewal = toDateInput(subscription.renewal_date);
 
   const planChanged = planId !== (subscription.plan_id ?? "");
+
+  // Final amount the customer pays (GST included). GST is calculated from it by the server.
+  const initialTotal = Number(subscription.payable_amount ?? 0);
+  const [totalInput, setTotalInput] = useState(
+    subscription.payable_amount != null ? String(initialTotal) : "",
+  );
+  const totalValue = totalInput.trim() === "" ? null : Number(totalInput);
+  const totalInvalid = totalValue != null && (!Number.isFinite(totalValue) || totalValue < 0);
+  const totalChanged = totalValue != null && !totalInvalid && totalValue !== initialTotal;
+  const effectiveTotal = totalChanged && totalValue != null ? totalValue : initialTotal;
+
+  // A renewal bill is suggested when the amount changed or the end date moved forward.
+  const expiryExtended = expiryDate !== initialExpiry && expiryDate > initialExpiry;
+  const [billChoice, setBillChoice] = useState<boolean | null>(null);
+  // Changing the plan re-prices from the pricing page, so a bill is possible even though the box still shows the old amount.
+  const repriced = planChanged && !totalChanged;
+  const billPossible = effectiveTotal > 0 || repriced;
+  const issueBill = billPossible && (billChoice ?? (totalChanged || expiryExtended));
+
   const cycleChanged = access !== initialAccess;
 
   const submit = () => {
     if (!subscription.id) return;
+    if (totalInvalid) {
+      toast.error("Enter a valid final amount (0 or more).");
+      return;
+    }
     update.mutate(
       {
         id: subscription.id,
@@ -193,16 +216,18 @@ export function EditSubscriptionDialog({
           auto_renew: autoRenew,
           notes: notes.trim() || undefined,
           reason: reason.trim() || undefined,
+          override_payable_amount: totalChanged && totalValue != null ? totalValue : undefined,
+          issue_renewal_bill: issueBill ? true : undefined,
         },
       },
       {
         onSuccess: (saved) => {
           const s = saved as SubscriptionSummary;
-          toast.success(
+          const base =
             s?.payable_amount != null
               ? `Subscription updated — payable ${formatMoney(s.payable_amount)}`
-              : "Subscription updated",
-          );
+              : "Subscription updated";
+          toast.success(s?.bill_number ? `${base} · bill ${s.bill_number} issued` : base);
           onOpenChange(false);
         },
         onError: (e) => toast.error(apiErrorMessage(e, "Couldn't update the subscription.")),
@@ -296,6 +321,44 @@ export function EditSubscriptionDialog({
               <Switch id="e-auto" checked={autoRenew} onCheckedChange={setAutoRenew} />
             </div>
             <div className="col-span-2 space-y-1.5">
+              <Label htmlFor="e-total">Final amount (₹, GST included)</Label>
+              <Input
+                id="e-total"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={totalInput}
+                onChange={(e) => setTotalInput(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                The total the customer pays. Base price and GST are worked out from it automatically
+                (CGST + SGST or IGST, by the customer's state).
+                {subscription.payable_amount != null &&
+                  ` Current: ${formatMoney(subscription.payable_amount)}.`}
+              </p>
+            </div>
+            <div className="col-span-2 flex items-start justify-between gap-3 rounded-lg border border-border/60 px-3 py-2">
+              <div className="space-y-0.5">
+                <Label htmlFor="e-bill" className="text-sm font-normal">
+                  Issue a new bill for this renewal
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {!billPossible
+                    ? "Enter a final amount above zero to issue a bill."
+                    : repriced
+                      ? "A new bill is created for the new plan's price, with its own number; earlier bills stay as they are."
+                      : `A new bill for ${formatMoney(effectiveTotal)} is created with its own number; earlier bills stay as they are.`}
+                </p>
+              </div>
+              <Switch
+                id="e-bill"
+                checked={issueBill}
+                disabled={!billPossible}
+                onCheckedChange={setBillChoice}
+              />
+            </div>
+            <div className="col-span-2 space-y-1.5">
               <Label htmlFor="e-notes">Notes</Label>
               <Textarea
                 id="e-notes"
@@ -315,7 +378,7 @@ export function EditSubscriptionDialog({
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
               <p>
                 Changing the plan re-snapshots the pricing. The server recalculates base price, GST and
-                payable amount — the new values will be shown after saving.
+                payable amount — unless you also type a final amount above, which then wins.
               </p>
             </div>
           )}

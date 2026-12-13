@@ -110,6 +110,14 @@ export const useAdminUserHistory = (
     placeholderData: keepPreviousData,
   });
 
+export const useAdminUserUsage = (id: number | null, days = 90) =>
+  useQuery({
+    queryKey: ["admin", "users", "usage", id, days],
+    queryFn: () => adminService.getUserUsage(id!, { days }),
+    enabled: id != null,
+    placeholderData: keepPreviousData,
+  });
+
 function useAdminUserMutation<T = void>(mutationFn: (id: number, arg: T) => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -167,6 +175,9 @@ function useSubscriptionMutation<TVars>(mutationFn: (vars: TVars) => Promise<unk
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "subscriptions"] });
+      // An edit can issue a renewal bill + payment record.
+      queryClient.invalidateQueries({ queryKey: ["admin", "bills"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "payments"] });
     },
   });
 }

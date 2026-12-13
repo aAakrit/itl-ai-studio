@@ -38,7 +38,7 @@ function ValueBlock({
   );
 }
 
-/** Audit trail for user-targeted admin actions (GET /admin/users/{id}/history). */
+/** Everything recorded about this customer — account, subscription, payments, bills, ITL Bridge AI access (GET /admin/users/{id}/history). */
 export function ActivitySection({ userId }: { userId: number }) {
   const [page, setPage] = useState(1);
   const limit = 20;
@@ -95,6 +95,11 @@ export function ActivitySection({ userId }: { userId: number }) {
                     <Badge variant="outline" className="text-[11px]">
                       {event.action}
                     </Badge>
+                    {event.target_label && event.target_type !== "user" && (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {event.target_label}
+                      </Badge>
+                    )}
                     <span className="text-xs text-muted-foreground">
                       {formatDateTime(event.timestamp)}
                     </span>
@@ -104,7 +109,10 @@ export function ActivitySection({ userId }: { userId: number }) {
                       </span>
                     )}
                   </div>
-                  {event.description && <p className="mt-1 text-sm">{event.description}</p>}
+                  {event.summary && <p className="mt-1 text-sm">{event.summary}</p>}
+                  {event.description && (
+                    <p className="mt-1 text-xs text-muted-foreground">Reason: {event.description}</p>
+                  )}
                   {isOpen && (
                     <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
                       <ValueBlock label="Previous value" value={event.previous_value} />

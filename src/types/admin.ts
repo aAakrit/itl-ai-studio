@@ -81,6 +81,8 @@ export interface SubscriptionSummary {
   notes: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+  /** Only on the response of an edit that issued a renewal bill. */
+  bill_number?: string | null;
 }
 
 export interface PaymentSummary {
@@ -185,10 +187,72 @@ export interface AdminAuditEvent {
   action: string;
   performed_by: string | null;
   description: string | null;
+  /** One readable line of what changed, e.g. "expiry date: 2026-12-01 → 2027-12-01". */
+  summary?: string | null;
   previous_value?: Record<string, unknown> | null;
   new_value?: Record<string, unknown> | null;
   target_type?: string | null;
   target_id?: number | null;
+  /** What the entry is about, e.g. "Subscription #12", "Payment #40". */
+  target_label?: string | null;
+}
+
+/* Users > View > AI Usage — GET /admin/users/{id}/usage */
+export interface UsageCount {
+  searches: number;
+  documents: number;
+  active_days: number;
+}
+
+export interface BridgeUsageTotals {
+  today: UsageCount;
+  last_7_days: UsageCount;
+  last_30_days: UsageCount;
+  this_month: UsageCount;
+  this_year: UsageCount;
+  all_time: UsageCount;
+}
+
+export interface BridgeConnectorUsage {
+  key: string;
+  label: string;
+  configured: boolean;
+  /** Set when the live status couldn't be read; saved history is still shown. */
+  live_error: string | null;
+  plan: string | null;
+  plan_status: string | null;
+  expires_at: string | null;
+  today: {
+    searches: number | null;
+    documents: number | null;
+    search_limit: number | null;
+    document_limit: number | null;
+  };
+  totals: BridgeUsageTotals;
+  /** When the website started saving this customer's usage; nothing earlier exists. */
+  tracking_since: string | null;
+  daily: {
+    date: string;
+    searches: number;
+    documents: number;
+    search_limit: number | null;
+    document_limit: number | null;
+  }[];
+}
+
+export interface WebsiteAiUsage {
+  totals: Record<
+    "today" | "last_7_days" | "last_30_days" | "this_month" | "this_year" | "all_time",
+    { questions: number; deep_research: number; active_days: number }
+  >;
+  by_type: { type: string; questions: number }[];
+  daily: { date: string; questions: number; deep_research: number; web_search: number }[];
+}
+
+export interface UserUsageHistory {
+  days: number;
+  bridge: { timezone: string; connectors: BridgeConnectorUsage[] };
+  website_ai: WebsiteAiUsage;
 }
 
 export interface Paginated<T> {
@@ -247,6 +311,10 @@ export interface SubscriptionUpdate {
   auto_renew?: boolean;
   notes?: string;
   reason?: string;
+  /** FINAL amount the customer pays, GST included — base price and GST are worked out from it. */
+  override_payable_amount?: number;
+  /** Issue a new bill (and payment record) for this renewal. */
+  issue_renewal_bill?: boolean;
 }
 
 export interface SubscriptionExtend {

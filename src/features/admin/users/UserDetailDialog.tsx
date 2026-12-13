@@ -138,7 +138,7 @@ export function UserDetailDialog({
               </TabsContent>
 
               <TabsContent value="ai" className="m-0">
-                <AiUsagePanel usage={user.ai_usage} />
+                <AiUsagePanel usage={user.ai_usage} userId={user.id} />
               </TabsContent>
 
               <TabsContent value="conversations" className="m-0">
