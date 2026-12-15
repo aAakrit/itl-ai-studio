@@ -35,6 +35,14 @@ function clean<T extends Record<string, unknown>>(params: T): Record<string, unk
 export const adminService = {
   getMetrics: () => mockResponse(adminMetrics),
   getNav: () => mockResponse(adminNav),
+  /** Every user id matching the current search/filters/sort (no page-size cap). */
+  async getUserIds(params: Omit<UserListParams, "page" | "limit" | "ids_only">): Promise<number[]> {
+    const { data } = await api.get(endpoints.adminUsers.list, {
+      params: clean({ ...params, ids_only: true } as Record<string, unknown>),
+    });
+    return data.ids as number[];
+  },
+
   async getUsers(params: UserListParams): Promise<Paginated<AdminUser>> {
 
     const { data } = await api.get(

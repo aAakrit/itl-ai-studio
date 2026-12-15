@@ -42,7 +42,12 @@ import type { PricingPlan } from "@/types";
 import { planBasePrice, planOptionLabel } from "@/lib/plans";
 import { ConnectorAccessField } from "@/features/admin/Subscription/ConnectorAccessField";
 import { NewSubscriptionDialog } from "@/features/admin/Subscription/NewSubscriptionDialog";
-import { SalesmanSelect } from "@/features/admin/Subscription/SalesmanSelect";
+import {
+  SalesmanPicker,
+  SALESMAN_REQUIRED_MESSAGE,
+  hasSalesmanChoice,
+  type SalesmanChoice,
+} from "@/features/admin/Subscription/SalesmanPicker";
 import {
   ProductAccessField,
   accessFromProducts,
@@ -166,7 +171,13 @@ export function EditSubscriptionDialog({
   const [autoRenew, setAutoRenew] = useState(Boolean(subscription.auto_renew));
   const [notes, setNotes] = useState(subscription.notes ?? "");
   const [reason, setReason] = useState("");
-  const [salesmanId, setSalesmanId] = useState<number | null>(subscription.salesman_id ?? null);
+  // A salesman (or an explicit "direct sale") is mandatory on every edit.
+  const initialSalesman: SalesmanChoice = {
+    salesmanId: subscription.salesman_id ?? null,
+    direct: Boolean(subscription.direct_sale) && subscription.salesman_id == null,
+  };
+  const [salesman, setSalesman] = useState<SalesmanChoice>(initialSalesman);
+  const [triedSave, setTriedSave] = useState(false);
 
   // Dates are only sent when they were actually changed, so saving something else never rewrites them.
   const initialStart = toDateInput(subscription.start_date);
@@ -197,10 +208,17 @@ export function EditSubscriptionDialog({
 
   const submit = () => {
     if (!subscription.id) return;
+    if (!hasSalesmanChoice(salesman)) {
+      setTriedSave(true);
+      toast.error(SALESMAN_REQUIRED_MESSAGE);
+      return;
+    }
     if (totalInvalid) {
       toast.error("Enter a valid final amount (0 or more).");
       return;
     }
+    const salesmanChanged =
+      salesman.salesmanId !== initialSalesman.salesmanId || salesman.direct !== initialSalesman.direct;
     update.mutate(
       {
         id: subscription.id,
@@ -212,7 +230,8 @@ export function EditSubscriptionDialog({
           start_date: startDate !== initialStart ? fromDateInput(startDate, "start") : undefined,
           expiry_date: expiryDate !== initialExpiry ? fromDateInput(expiryDate, "end") : undefined,
           renewal_date: renewalDate !== initialRenewal ? fromDateInput(renewalDate, "noon") : undefined,
-          salesman_id: salesmanId !== (subscription.salesman_id ?? null) ? salesmanId : undefined,
+          salesman_id: salesmanChanged ? salesman.salesmanId : undefined,
+          direct_sale: salesmanChanged ? salesman.direct : undefined,
           auto_renew: autoRenew,
           notes: notes.trim() || undefined,
           reason: reason.trim() || undefined,
@@ -266,7 +285,7 @@ export function EditSubscriptionDialog({
               </Select>
             </div>
             <ProductAccessField value={access} onChange={setAccess} />
-            <SalesmanSelect value={salesmanId} onChange={setSalesmanId} />
+            <SalesmanPicker value={salesman} onChange={setSalesman} showError={triedSave} />
             {(access === "bundle" || access === "bridge") && subscription.user_id != null && (
               <div className="sm:col-span-2">
                 <ConnectorAccessField userId={subscription.user_id} />

@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { AdminUserDetail, SubscriptionSummary } from "@/types/admin";
+import type { AdminUserDetail, SubscriptionChange, SubscriptionSummary } from "@/types/admin";
 import { useSalesmen } from "@/hooks/useAdminBilling";
 import { productsLabel } from "@/lib/plans";
 import {
@@ -23,6 +23,7 @@ import {
 import {
   EMPTY,
   formatDate,
+  formatDateTime,
   formatMoney,
   formatNumber,
   subscriptionStatusClass,
@@ -95,11 +96,40 @@ function AccessOverview({
   );
 }
 
+const CHANGE_ACTIONS: Record<string, string> = {
+  "subscription.created_manual": "Created",
+  "subscription.created_complimentary": "Created (complimentary)",
+  "subscription.updated": "Edited",
+  "subscription.extended": "Extended",
+  "subscription.active": "Activated",
+  "subscription.suspended": "Suspended",
+  "subscription.cancelled": "Cancelled",
+  "subscription.purchased": "Purchased",
+  "subscription.renewed": "Renewed (purchase)",
+  "subscription.record": "Current record",
+};
+
+function changeActionLabel(action: string) {
+  return CHANGE_ACTIONS[action] ?? titleCase(action.replace(/^subscription\./, ""));
+}
+
+const PRODUCT_NAMES: Record<string, string> = { itl_ai: "ITL AI", itl_bridge_ai: "ITL Bridge AI" };
+
+function formatChangeValue(field: string, value: string | null) {
+  if (value == null || value === "") return EMPTY;
+  if (field.endsWith("_date")) return formatDate(value);
+  if (["base_price", "gst_amount", "payable_amount"].includes(field)) return formatMoney(Number(value));
+  if (field === "products") return value.split(", ").map((p) => PRODUCT_NAMES[p] ?? p).join(" + ");
+  if (field === "status" || field === "source") return titleCase(value);
+  return value;
+}
+
 export function SubscriptionSection({
   userId,
   userName,
   subscription,
   history,
+  changes,
   activeSubscriptions,
   accessUntil,
   workspaceAccess,
@@ -108,6 +138,8 @@ export function SubscriptionSection({
   userName?: string | null;
   subscription?: SubscriptionSummary | null;
   history?: SubscriptionSummary[] | null;
+  /** Line items for every edit of the customer's one subscription (newest first). */
+  changes?: SubscriptionChange[] | null;
   activeSubscriptions?: SubscriptionSummary[] | null;
   accessUntil?: AdminUserDetail["access_until"];
   workspaceAccess?: AdminUserDetail["workspace_access"];
@@ -184,7 +216,7 @@ export function SubscriptionSection({
             />
             <Field label="Renewal date" value={formatDate(current.renewal_date)} />
             <Field label="Auto renew" value={current.auto_renew ? "Yes" : "No"} />
-            <Field label="Salesman" value={salesmanName(current.salesman_id) ?? EMPTY} />
+            <Field label="Salesman" value={salesmanName(current.salesman_id) ?? (current.direct_sale ? "Direct sale (no salesman)" : EMPTY)} />
             <div className="col-span-2 sm:col-span-4">
               <Field label="Notes" value={current.notes || EMPTY} />
             </div>
@@ -229,63 +261,60 @@ export function SubscriptionSection({
       )}
 
       <div>
-        <p className="mb-2 text-sm font-semibold">Subscription history</p>
-        {rows.length === 0 ? (
+        <p className="mb-2 text-sm font-semibold">Change history</p>
+        {(changes ?? []).length === 0 ? (
           <p className="rounded-lg border border-dashed border-border/60 p-4 text-center text-sm text-muted-foreground">
-            No subscription history for this user.
+            No changes recorded for this user's subscription yet.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border/60">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Plan</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Cycle</TableHead>
-                  <TableHead className="text-right">Base</TableHead>
-                  <TableHead className="text-right">GST</TableHead>
-                  <TableHead className="text-right">Payable</TableHead>
-                  <TableHead>Start</TableHead>
-                  <TableHead>Expiry</TableHead>
+                  <TableHead>Action date</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>What changed</TableHead>
                   <TableHead>Salesman</TableHead>
-                  <TableHead>Created</TableHead>
+                  <TableHead>Done by</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((s, i) => (
-                  <TableRow key={s.id ?? `history-${i}`}>
-                    <TableCell className="whitespace-nowrap text-sm font-medium">
-                      {s.plan_name ?? EMPTY}
-                      {current && s.id === current.id && (
-                        <Badge variant="outline" className="ml-2 text-[10px]">
-                          Current
-                        </Badge>
-                      )}
+                {(changes ?? []).map((c, i) => (
+                  <TableRow key={c.id ?? `record-${c.subscription_id}-${i}`} className="align-top">
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                      {formatDateTime(c.action_date)}
                     </TableCell>
-                    <TableCell>
-                      <Badge className={subscriptionStatusClass(s.status)}>
-                        {subscriptionStatusLabel(s.status)}
+                    <TableCell className="whitespace-nowrap">
+                      <Badge variant="outline" className="text-[11px]">
+                        {changeActionLabel(c.action)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-sm">{titleCase(s.source)}</TableCell>
-                    <TableCell className="text-sm">{titleCase(s.billing_cycle)}</TableCell>
-                    <TableCell className="text-right text-sm">{formatMoney(s.base_price)}</TableCell>
-                    <TableCell className="text-right text-sm">{formatMoney(s.gst_amount)}</TableCell>
-                    <TableCell className="text-right text-sm font-medium">
-                      {formatMoney(s.payable_amount)}
+                    <TableCell className="min-w-[260px]">
+                      {c.changes.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">No field changes</span>
+                      ) : (
+                        <ul className="space-y-0.5 text-xs">
+                          {c.changes.map((x) => (
+                            <li key={x.field}>
+                              <span className="text-muted-foreground">{x.label}: </span>
+                              {x.before != null && (
+                                <>
+                                  <span className="text-muted-foreground line-through">
+                                    {formatChangeValue(x.field, x.before)}
+                                  </span>
+                                  <span className="mx-1 text-muted-foreground">→</span>
+                                </>
+                              )}
+                              <span className="font-medium">{formatChangeValue(x.field, x.after)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {c.reason && <p className="mt-1 text-[11px] text-muted-foreground">Reason: {c.reason}</p>}
                     </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs">{c.salesman ?? EMPTY}</TableCell>
                     <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                      {formatDate(s.start_date)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                      {formatDate(s.expiry_date)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                      {salesmanName(s.salesman_id) ?? EMPTY}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                      {formatDate(s.created_at)}
+                      {c.performed_by ?? "Customer / system"}
                     </TableCell>
                   </TableRow>
                 ))}

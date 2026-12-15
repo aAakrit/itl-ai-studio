@@ -36,7 +36,12 @@ import {
   fromDateInput,
 } from "@/features/admin/users/admin-user-utils";
 import { planBasePrice, planOptionLabel } from "@/lib/plans";
-import { SalesmanSelect } from "./SalesmanSelect";
+import {
+  SalesmanPicker,
+  SALESMAN_REQUIRED_MESSAGE,
+  hasSalesmanChoice,
+  type SalesmanChoice,
+} from "./SalesmanPicker";
 
 const GST_RATE = 18;
 
@@ -63,7 +68,9 @@ export function NewSubscriptionDialog({
   const [planId, setPlanId] = useState("");
   const [access, setAccess] = useState<ProductAccess>("plan");
   const [source, setSource] = useState<SubscriptionSource>("manual");
-  const [salesmanId, setSalesmanId] = useState<number | null>(null);
+  // Mandatory: a named salesman, or an explicit "Direct sale (no salesman)".
+  const [salesman, setSalesman] = useState<SalesmanChoice>({ salesmanId: null, direct: false });
+  const [triedSave, setTriedSave] = useState(false);
   // Start when the customer's current plan for the same product(s) ends (so the dates stack, not overlap).
   const [stack, setStack] = useState(true);
   const [override, setOverride] = useState("");
@@ -84,7 +91,8 @@ export function NewSubscriptionDialog({
   const reset = () => {
     setUser(null);
     setPlanId("");
-    setSalesmanId(null);
+    setSalesman({ salesmanId: null, direct: false });
+    setTriedSave(false);
     setStack(true);
     setOverride("");
     setStartDate("");
@@ -102,6 +110,11 @@ export function NewSubscriptionDialog({
       toast.error("Select a plan first.");
       return;
     }
+    if (!hasSalesmanChoice(salesman)) {
+      setTriedSave(true);
+      toast.error(SALESMAN_REQUIRED_MESSAGE);
+      return;
+    }
     if (isDemo && (!startDate || !expiryDate)) {
       toast.error("A demo needs a start date and an end date.");
       return;
@@ -117,7 +130,8 @@ export function NewSubscriptionDialog({
         plan_id: planId,
         products: productsFromAccess(access),
         source,
-        salesman_id: salesmanId,
+        salesman_id: salesman.salesmanId,
+        direct_sale: salesman.direct,
         start_after_current: !isDemo && stack && !startDate,
         override_base_price:
           !isDemo && override !== "" && Number.isFinite(parsedOverride) ? parsedOverride : null,
@@ -192,7 +206,7 @@ export function NewSubscriptionDialog({
               </Select>
             </div>
             <div className="col-span-2">
-              <SalesmanSelect value={salesmanId} onChange={setSalesmanId} />
+              <SalesmanPicker value={salesman} onChange={setSalesman} showError={triedSave} />
             </div>
             {!isDemo && (
             <div className="col-span-2 space-y-1.5">

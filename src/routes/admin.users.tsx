@@ -163,8 +163,10 @@ function AdminUsersPage() {
   const selectAllMatching = async () => {
     setSelectingAll(true);
     try {
-      const all = await adminService.getUsers({ page: 1, limit: 5000, search, sort, order, ...filters });
-      setSelected(new Set((all.items as AdminUser[]).map((u) => u.id)));
+      // One light request for every matching id — the list endpoint pages at 100, so asking it for
+      // thousands of full rows failed (that was the "Select all" error).
+      const ids = await adminService.getUserIds({ search, sort, order, ...filters });
+      setSelected(new Set(ids));
     } catch {
       toast.error("Couldn't load all matching users — please try again.");
     } finally {
@@ -479,8 +481,11 @@ function AdminUsersPage() {
                             </Badge>
                           )}
                           {u.is_founder_member && (
-                            <Badge className="bg-primary/10 text-primary" title={u.founder_details ?? "Founder member"}>
-                              Founder
+                            <Badge
+                              className="bg-primary/10 font-semibold uppercase tracking-wide text-primary"
+                              title={u.founder_details ?? "Founder member"}
+                            >
+                              Founder member
                             </Badge>
                           )}
                         </div>

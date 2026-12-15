@@ -7,6 +7,8 @@
 export interface UserListParams {
   page?: number;
   limit?: number;
+  /** Return every matching user id ({ids, total}) instead of one page — powers "Select all N matching". */
+  ids_only?: boolean;
 
   search?: string;
 
@@ -67,6 +69,8 @@ export interface SubscriptionSummary {
   products?: string[] | null;
   term_years?: number | null;
   salesman_id?: number | null;
+  /** True when "Direct sale (no salesman)" was chosen explicitly. */
+  direct_sale?: boolean;
   status: string | null;
   source: string | null;
   base_price: number | null;
@@ -154,6 +158,8 @@ export interface AdminUserDetail extends AdminUser {
   approved_by?: string | null;
   updated_at?: string | null;
   subscription_history?: SubscriptionSummary[] | null;
+  /** One line item per edit of the customer's one subscription, newest first. */
+  subscription_changes?: SubscriptionChange[] | null;
   /** Every live plan, each with its own end date. */
   active_subscriptions?: SubscriptionSummary[] | null;
   /** The final date each product stays available until (across all live plans). */
@@ -195,6 +201,18 @@ export interface AdminAuditEvent {
   target_id?: number | null;
   /** What the entry is about, e.g. "Subscription #12", "Payment #40". */
   target_label?: string | null;
+}
+
+export interface SubscriptionChange {
+  id: number | null;
+  subscription_id: number;
+  /** e.g. subscription.updated, subscription.extended, subscription.created_manual */
+  action: string;
+  action_date: string | null;
+  performed_by: string | null;
+  salesman: string | null;
+  reason: string | null;
+  changes: { field: string; label: string; before: string | null; after: string | null }[];
 }
 
 /* Users > View > AI Usage — GET /admin/users/{id}/usage */
@@ -287,8 +305,9 @@ export interface SubscriptionCreateManual {
   billing_cycle?: BillingCycle;
   /** Product access override; omit to use what the plan includes. */
   products?: string[];
-  /** The salesman this subscription is credited to. */
+  /** The salesman this subscription is credited to. Required: a salesman_id, or direct_sale. */
   salesman_id?: number | null;
+  direct_sale?: boolean;
   /** Start when the customer's current plan for the same product(s) ends. */
   start_after_current?: boolean;
   source: SubscriptionSource;
@@ -304,6 +323,8 @@ export interface SubscriptionUpdate {
   /** itl_ai, itl_bridge_ai, or both. */
   products?: string[];
   salesman_id?: number | null;
+  /** Explicit "Direct sale (no salesman)". A salesman or this is required on every edit. */
+  direct_sale?: boolean;
   status?: SubscriptionStatus;
   start_date?: string;
   expiry_date?: string;
