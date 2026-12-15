@@ -89,7 +89,7 @@ export const useUpdateMyWorkspaceSettings = () => {
 };
 
 const ADMIN_STALE = 5 * 60_000;
-export const useAdminMetrics = () => useQuery({ queryKey: ["admin", "metrics"], queryFn: () => adminService.getMetrics(), staleTime: ADMIN_STALE });
+export const useAdminMetrics = () => useQuery({ queryKey: ["admin", "metrics"], queryFn: () => adminService.getMetrics(), staleTime: 60_000, refetchInterval: 60_000 });
 export const useAdminUsers = (params: UserListParams,) => useQuery({ queryKey: ["admin", "users", params], queryFn: () => adminService.getUsers(params), staleTime: ADMIN_STALE, placeholderData: keepPreviousData,});
 
 export const useAdminUserDetail = (id: number | null) =>

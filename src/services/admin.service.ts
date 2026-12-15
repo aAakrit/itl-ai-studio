@@ -1,6 +1,7 @@
 /* eslint-disable prettier/prettier */
 import type {
   AdminAuditEvent,
+  AdminDashboardOverview,
   AdminAuditLogEntry,
   AdminAuditLogListParams,
   AdminConversationDetail,
@@ -33,7 +34,10 @@ function clean<T extends Record<string, unknown>>(params: T): Record<string, unk
 }
 
 export const adminService = {
-  getMetrics: () => mockResponse(adminMetrics),
+  async getMetrics() {
+    const { data } = await api.get("/admin/dashboard/overview");
+    return data as AdminDashboardOverview;
+  },
   getNav: () => mockResponse(adminNav),
   /** Every user id matching the current search/filters/sort (no page-size cap). */
   async getUserIds(params: Omit<UserListParams, "page" | "limit" | "ids_only">): Promise<number[]> {

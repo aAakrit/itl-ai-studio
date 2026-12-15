@@ -1,3 +1,23 @@
+export interface AdminDashboardOverview {
+  metrics: Array<{ key: string; label: string; value: string; delta: number; trend: number[] }>;
+  plan_distribution: Array<{ label: string; count: number }>;
+  monthly: {
+    labels: string[];
+    users: number[];
+    subscriptions: number[];
+    revenue_collected: number[];
+    ai_queries: number[];
+  };
+  totals: {
+    total_users: number;
+    active_users: number;
+    active_subscriptions: number;
+    revenue_collected: number;
+    ai_queries: number;
+  };
+  generated_at: string;
+}
+
 /* eslint-disable prettier/prettier */
 
 /* ------------------------------------------------------------------ */

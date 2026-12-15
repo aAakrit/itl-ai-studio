@@ -18,7 +18,12 @@ export const Route = createFileRoute("/admin/")({
 });
 
 function AdminDashboard() {
-  const { data: metrics, isLoading: metricsLoading } = useAdminMetrics();
+  const { data: dashboard, isLoading: metricsLoading, isError: metricsError, refetch } = useAdminMetrics();
+  const metrics = dashboard?.metrics ?? [];
+  const planDistribution = dashboard?.plan_distribution ?? [];
+  const totalPlans = planDistribution.reduce((sum, item) => sum + item.count, 0);
+  const monthlyRevenue = dashboard?.monthly.revenue_collected ?? [];
+  const maxMonthlyRevenue = Math.max(1, ...monthlyRevenue);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("");
@@ -36,7 +41,9 @@ function AdminDashboard() {
         </p>
       </div>
 
-      {metricsLoading && !metrics ? <MetricCardsSkeleton /> : (
+      {metricsLoading && !dashboard ? <MetricCardsSkeleton /> : metricsError ? (
+        <Card className="p-5 text-sm text-destructive">Unable to load dashboard metrics. <button className="ml-2 underline" onClick={() => refetch()}>Retry</button></Card>
+      ) : (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {(metrics ?? []).map((m, i) => (
           <motion.div
@@ -86,6 +93,29 @@ function AdminDashboard() {
 
 
 
+      <Card className="mt-6 p-5 shadow-soft">
+        <div className="mb-5">
+          <h2 className="text-base font-semibold">Monthly revenue collected</h2>
+          <p className="text-xs text-muted-foreground">Successful payments, including recorded manual payments · last 12 months</p>
+        </div>
+        {monthlyRevenue.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No monthly payment history available.</p>
+        ) : (
+          <div className="flex h-36 items-end gap-2 sm:gap-3">
+            {monthlyRevenue.map((amount, index) => {
+              const height = amount > 0 ? Math.max(4, (amount / maxMonthlyRevenue) * 100) : 2;
+              const label = dashboard?.monthly.labels[index] ?? "";
+              return (
+                <div key={label || index} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2">
+                  <div className="w-full rounded-t-sm bg-primary/80" style={{ height: `${height}%` }} title={`${label}: ₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`} />
+                  <span className="w-full truncate text-center text-[10px] text-muted-foreground">{label.split(" ")[0]}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
       <div className="mt-8 grid gap-4 lg:grid-cols-3">
         <Card className="p-5 shadow-soft lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
@@ -131,7 +161,7 @@ function AdminDashboard() {
                   <TableCell>
                     <div className="flex items-center gap-2.5">
                       <div className="grid h-8 w-8 place-items-center rounded-full gradient-primary text-[11px] font-bold text-primary-foreground">
-                        {u.name.split(" ").slice(-1)[0][0]}
+                        {(u.name || u.email || "U").trim().slice(0, 1).toUpperCase()}
                       </div>
                       <div>
                         <p className="text-sm font-medium">{u.name}</p>
@@ -154,7 +184,7 @@ function AdminDashboard() {
                       {u.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right text-xs text-muted-foreground">{u.last_login}</TableCell>
+                  <TableCell className="text-right text-xs text-muted-foreground">{u.last_login || "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -163,23 +193,25 @@ function AdminDashboard() {
 
         <Card className="p-5 shadow-soft">
           <h2 className="text-base font-semibold">Plan distribution</h2>
-          <p className="text-xs text-muted-foreground">Across active workspaces</p>
+          <p className="text-xs text-muted-foreground">Across active subscriptions</p>
           <div className="mt-6 space-y-4">
-            {[
-              { label: "Free", value: 42, color: "var(--color-muted-foreground)" },
-              { label: "Professional", value: 48, color: "var(--color-primary)" },
-              { label: "Firm / Enterprise", value: 10, color: "var(--color-accent)" },
-            ].map((row) => (
-              <div key={row.label}>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium">{row.label}</span>
-                  <span className="text-muted-foreground">{row.value}%</span>
+            {planDistribution.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No active subscriptions found.</p>
+            ) : planDistribution.map((row, index) => {
+              const percentage = totalPlans ? Math.round((row.count / totalPlans) * 100) : 0;
+              const colors = ["var(--color-primary)", "var(--color-accent)", "var(--color-muted-foreground)"];
+              return (
+                <div key={row.label}>
+                  <div className="mb-1 flex items-center justify-between text-xs">
+                    <span className="font-medium">{row.label} <span className="text-muted-foreground">({row.count})</span></span>
+                    <span className="text-muted-foreground">{percentage}%</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-secondary">
+                    <div className="h-full rounded-full" style={{ width: `${percentage}%`, background: colors[index % colors.length] }} />
+                  </div>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-secondary">
-                  <div className="h-full rounded-full" style={{ width: `${row.value}%`, background: row.color }} />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </Card>
       </div>
